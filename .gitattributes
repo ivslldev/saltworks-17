@@ -1,0 +1,13 @@
+* text=auto
+*.cs text eol=lf
+*.shader text eol=lf
+*.py text eol=lf
+*.compute text eol=lf
+*.md text eol=lf
+*.asset whitespace=-blank-at-eol
+*.meta whitespace=-blank-at-eol
+*.unity whitespace=-blank-at-eol
+*.bytes binary
+*.wav binary
+*.png binary
+*.blend binary

@@ -1,0 +1,50 @@
+#pragma kernel Seed
+#pragma kernel Bounce
+StructuredBuffer<int> _Cells;
+RWTexture3D<float4> _Write;
+Texture3D<float4> _Read;
+int3 _Dim;
+float3 _Day;
+bool outside(int3 p){return any(p<0)||any(p>=_Dim);}
+int cell(int3 p){return _Cells[p.x+_Dim.x*(p.y+_Dim.y*p.z)]>>24;}
+bool blocks(int t){return t>0&&t!=4;}
+[numthreads(4,4,4)]
+void Seed(uint3 id:SV_DispatchThreadID){
+ int3 p=(int3)id;
+ if(outside(p))return;
+ int t=cell(p);
+ if(blocks(t)){
+    _Write[p]=float4(-1,0,0,t==5?2:0);
+    return;
+ }
+ float sky=1;
+ for(int y=p.y+1;y<_Dim.y;y++){
+    if(blocks(cell(int3(p.x,y,p.z)))){sky=0;break;}
+ }
+ float solar=1;
+ float3 ray=_Day/max(.001,max(abs(_Day.x),max(abs(_Day.y),abs(_Day.z))));
+ float3 q=p+.5;
+ [loop]for(int j=0;j<122;j++){
+    q+=ray;
+    int3 c=(int3)floor(q);
+    if(outside(c))break;
+    if(blocks(cell(c))){solar=0;break;}
+ }
+ _Write[p]=float4(solar,sky,solar,0);
+}
+float3 adjacent(int3 p){
+ if(outside(p))return float3(1,1,0);
+ return _Read[p].yzw;
+}
+[numthreads(4,4,4)]
+void Bounce(uint3 id:SV_DispatchThreadID){
+ int3 p=(int3)id;
+ if(outside(p))return;
+ float4 orig=_Read[p];
+ if(orig.x<0){_Write[p]=orig;return;}
+ int3 x=int3(1,0,0),y=int3(0,1,0),z=int3(0,0,1);
+ float3 a=adjacent(p+x),b=adjacent(p-x),c=adjacent(p+y),d=adjacent(p-y),e=adjacent(p+z),f=adjacent(p-z);
+ float3 peak=max(max(max(a,b),max(c,d)),max(e,f));
+ float3 mean=(a+b+c+d+e+f)*(1.0/6);
+ _Write[p]=float4(orig.x,max(orig.yzw,lerp(mean,peak,.72)*float3(.931,.903,.85)));
+}
